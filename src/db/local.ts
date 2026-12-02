@@ -23,6 +23,8 @@ export interface SiteEvent {
   remind: RemindKey[];
   /** 매주 반복 (at 은 첫 회차) */
   repeat?: 'weekly';
+  /** 매주 반복 요일들 (0=일 … 6=토, at 의 요일 포함) — 매주 화·수 휴방 등. 없으면 at 의 요일만 */
+  weekdays?: number[];
   /** 서버 알림 작업 */
   reminder?: { id: string; token: string };
 }

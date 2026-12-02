@@ -72,3 +72,18 @@ describe('휴방 → 모니터링 쉬는 날짜', () => {
     expect(channelLabel({ lives }, { liveIndex: 3 })).toBe('4호점');
   });
 });
+
+describe('매주 여러 요일 (매주 화·수 휴방)', () => {
+  const ev = { id: 'w2', type: '휴방', at: kstToMs('2026-12-08', '14:00'), allDay: false, repeat: 'weekly' as const, weekdays: [2, 3], remind: [] as never[] };
+  it('글자와 다음 회차', () => {
+    expect(repeatText(ev)).toBe('매주 화·수요일');
+    expect(nextAt(ev, kstToMs('2026-12-08', '18:00'))).toBe(kstToMs('2026-12-09', '14:00')); // 화요일 지나면 수요일
+    expect(nextAt(ev, kstToMs('2026-12-10', '12:00'))).toBe(kstToMs('2026-12-15', '14:00')); // 다음 주 화요일
+  });
+  it('쉬는 날짜에 두 요일 모두 (각 8주)', () => {
+    const base = { id: 's', name: 'x', url: '', enabled: true, createdAt: 0 } as never;
+    const dates = holidayDates({ ...(base as object), events: [ev] } as never, null, kstToMs('2026-12-07', '12:00'));
+    expect(dates.slice(0, 4)).toEqual(['2026-12-08', '2026-12-09', '2026-12-15', '2026-12-16']);
+    expect(dates).toHaveLength(16);
+  });
+});
