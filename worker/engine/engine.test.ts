@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { coreNickname, matchesNickname, nicknameHash, normalizeNickname } from '../../shared/nickname';
 import { DEFAULT_QUEUE_CONDITIONS, type QueueSnapshot } from '../../shared/types';
 import { demo } from '../modules/demo';
-import { nanacore, parseRows, parseViewerConfig } from '../modules/nanacore';
+import { nanacore, parseRows, parseViewerConfig, sessionOf } from '../modules/nanacore';
 import { crossedMilestones, evaluate, mergeForPush } from './evaluate';
 import { runCheck, type JobState, type PushMessage } from './run';
 import { daysText, isValidSchedule, scheduleWindow } from './schedule';
@@ -203,6 +203,12 @@ describe('nanacore 모듈', () => {
     expect(await nanacore.fetchSnapshot(params, ctx)).toMatchObject({ found: true, position: 2, ahead: 1 });
     await nanacore.fetchSnapshot(params, ctx);
     expect(calls.filter((c) => c.includes('netlify'))).toHaveLength(1); // 접속 정보는 캐시
+    expect(calls.find((c) => c.includes('rest/v1'))).toContain(`session_type=eq.${encodeURIComponent('밤방')}`);
+  });
+  it('주소의 session 으로 낮방·밤방 명단을 나눠 읽음 (없으면 밤방)', () => {
+    expect(sessionOf('https://nanacore-queue.netlify.app/?view=viewer&session=%EB%82%AE%EB%B0%A9')).toBe('낮방');
+    expect(sessionOf('https://nanacore-queue.netlify.app/?view=viewer&session=%EB%B0%A4%EB%B0%A9')).toBe('밤방');
+    expect(sessionOf('https://nanacore-queue.netlify.app/?view=viewer')).toBe('밤방');
   });
   it('명단 이름에 앞뒤 문구가 붙어도 찾음', async () => {
     const salt = '0123456789abcdef0123456789abcdef';
