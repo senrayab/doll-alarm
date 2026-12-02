@@ -1,10 +1,10 @@
 // 나나코어 공개 대기열 — 공개 뷰어 페이지가 쓰는 Supabase 공개(anon) API 를 똑같이 읽는다.
 // 서버에는 닉네임 해시만 있고, 명단의 각 닉네임을 여러 형태로 해시해 비교한다 ("(러브픽)라피누0001" → "라피누0001").
 import { matchesNickname } from '../../shared/nickname';
+import { DEFAULT_VIEWER_URL, queueSession } from '../../shared/queue';
 import { ModuleError, snapshotFromRows, type ModuleContext, type QueueModule } from '../engine/types';
 import { checkPublicUrl } from './web';
 
-export const DEFAULT_VIEWER_URL = 'https://nanacore-queue.netlify.app/?view=viewer';
 const CONFIG_TTL = 6 * 3600 * 1000;
 const CACHE_KEY = 'nanacore:config';
 
@@ -73,14 +73,8 @@ async function loadConfig(ctx: ModuleContext, force: boolean, pageUrl: string): 
 
 const UA = 'doll-alarm/1.0 (personal queue notifier)';
 
-/** 대기열 페이지 주소의 방송 구분 (?session=낮방) — 페이지와 같게 없으면 밤방 */
-export function sessionOf(pageUrl: string): '낮방' | '밤방' {
-  try {
-    return new URL(pageUrl).searchParams.get('session') === '낮방' ? '낮방' : '밤방';
-  } catch {
-    return '밤방';
-  }
-}
+/** 대기열 페이지 주소의 방송 구분 (?session=낮방) — 없으면 밤방 */
+export const sessionOf = queueSession;
 
 async function fetchRows(ctx: ModuleContext, cfg: Config, session: string) {
   const q = `select=position,nickname,status&session_type=eq.${encodeURIComponent(session)}&order=position.asc&limit=1000`;

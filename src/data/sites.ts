@@ -4,7 +4,7 @@ import { apiFetch } from '../api/client';
 import { deleteSiteRow, listSites, listWatchesBySite, putSite, type Site, type SiteKind } from '../db/local';
 import { emit } from './events';
 import { clearSiteReminders } from './siteEvents';
-import { removeWatch, updateWatch } from './watches';
+import { removeWatch, syncQueueSessions, updateWatch } from './watches';
 
 export const KIND_LABEL: Record<SiteKind, string> = {
   queue: '대기 순번',
@@ -139,6 +139,15 @@ export function normalizeUrl(input: string): string | null {
   }
 }
 
+/** 보여 줄 때는 %EB%82%AE… 대신 한글로 */
+export function readableUrl(url: string) {
+  try {
+    return decodeURI(url);
+  } catch {
+    return url;
+  }
+}
+
 /** 라이브 주소 — "@채널아이디"만 넣으면 그 채널의 라이브 주소로 */
 export function normalizeLiveUrl(input?: string): string | undefined {
   const t = input?.trim();
@@ -207,6 +216,8 @@ export async function saveSite(input: SiteInput, existing?: Site): Promise<Site>
   // 사이트는 묶음 기준이고 모니터링마다 자기 주소가 있어서, 사이트 주소를 바꿔도 안의 모니터링은 그대로 동작
   await putSite(site);
   emit('sites');
+  // 채널 이름이 낮방·밤방으로 바뀌었으면 그 채널 모니터링도 그 방 명단을 보게
+  if (existing) await syncQueueSessions();
   return site;
 }
 

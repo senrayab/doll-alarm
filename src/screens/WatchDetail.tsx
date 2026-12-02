@@ -7,9 +7,9 @@ import { useState } from 'react';
 import { daysText, isKeywordSnapshot, isQueueSnapshot, type AnyConditions, type KeywordConditions, type QueueConditions, type Schedule } from '../../shared/types';
 import { getSite, getWatch, /* listSites, */ type Watch, type LiveChannel } from '../db/local';
 import { useLive } from '../data/events';
-import { checkQueueUrl, MODULE_MIN_INTERVAL, normalizeUrl, probeUrl, siteLives } from '../data/sites';
+import { checkQueueUrl, MODULE_MIN_INTERVAL, normalizeUrl, probeUrl, readableUrl, siteLives } from '../data/sites';
 
-const DEFAULT_QUEUE_URL = 'https://nanacore-queue.netlify.app/?view=viewer';
+import { DEFAULT_VIEWER_URL as DEFAULT_QUEUE_URL, queueSession } from '../../shared/queue';
 import { checkWatchNow, headline, kindTone, /* moveWatch, */ refreshWatch, removeWatch, updateWatch, watchState, WATCH_STATE_LABEL, type WatchPatch } from '../data/watches';
 import { navigate } from '../lib/router';
 import { Aura, Crumbs, PillBar, Ring } from '../ui/Aura';
@@ -88,7 +88,7 @@ function Editor({
         <label className="field">
           <span>대기열 주소</span>
           <input value={v.link ?? ''} onChange={(e) => setV({ ...v, link: e.target.value })} placeholder={DEFAULT_QUEUE_URL} inputMode="url" autoCapitalize="off" autoCorrect="off" />
-          <small>대기열 주소가 바뀌었으면 새 주소를 넣어 주세요. 저장할 때 한 번 확인해요.</small>
+          <small>대기열 주소가 바뀌었으면 새 주소를 넣어 주세요. 저장할 때 한 번 확인해요. 낮방·밤방은 주소 끝에 &amp;session=낮방 처럼 한글로 써도 되고, 없으면 채널 이름을 따라가요.</small>
         </label>
       )}
       {nicknameEditable && (
@@ -355,8 +355,8 @@ export default function WatchDetail({ id, onError, onInfo }: { id: string; onErr
               {w.moduleId === 'nanacore' && (
                 <li>
                   <span>대기열</span>
-                  <a className="link" href={w.link || DEFAULT_QUEUE_URL} target="_blank" rel="noopener noreferrer">
-                    열기 <ExternalLink size={14} aria-hidden />
+                  <a className="link" href={w.pageUrlSent || w.link || DEFAULT_QUEUE_URL} target="_blank" rel="noopener noreferrer">
+                    {queueSession(w.pageUrlSent ?? w.link)} 열기 <ExternalLink size={14} aria-hidden />
                   </a>
                 </li>
               )}
@@ -418,7 +418,7 @@ export default function WatchDetail({ id, onError, onInfo }: { id: string; onErr
                   url: w.target?.url,
                   keywords: w.target?.keywords,
                   nickname: w.nickname,
-                  link: w.link ?? '',
+                  link: w.link ? readableUrl(w.link) : '',
                   liveIndex: w.liveIndex ?? null,
                   // 사이트 닉네임이 있고, 다른 닉네임으로 정하지 않았으면 사이트 닉네임을 따름
                   useSiteNick: !!site?.nickname && w.ownNickname !== true && (w.ownNickname === false || w.nickname === site.nickname),
@@ -453,7 +453,7 @@ export default function WatchDetail({ id, onError, onInfo }: { id: string; onErr
                       patch.nickname = resolveNickname(site?.nickname, { useSite, nickname: nv.nickname ?? '' });
                       patch.ownNickname = !useSite;
                     }
-                    if (w.moduleId === 'nanacore' && (nv.link ?? '').trim() !== (w.link ?? '')) {
+                    if (w.moduleId === 'nanacore' && (normalizeUrl(nv.link ?? '') ?? '') !== (w.link ?? '')) {
                       const raw = (nv.link ?? '').trim();
                       if (raw) {
                         // 새 대기열 주소가 같은 방식의 대기열인지 확인 후 저장

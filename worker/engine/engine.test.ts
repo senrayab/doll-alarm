@@ -3,6 +3,7 @@ import { coreNickname, matchesNickname, nicknameHash, normalizeNickname } from '
 import { DEFAULT_QUEUE_CONDITIONS, type QueueSnapshot } from '../../shared/types';
 import { demo } from '../modules/demo';
 import { nanacore, parseRows, parseViewerConfig, sessionOf } from '../modules/nanacore';
+import { queuePageUrl, queueSession } from '../../shared/queue';
 import { crossedMilestones, evaluate, mergeForPush } from './evaluate';
 import { runCheck, type JobState, type PushMessage } from './run';
 import { daysText, isValidSchedule, scheduleWindow } from './schedule';
@@ -209,6 +210,15 @@ describe('nanacore 모듈', () => {
     expect(sessionOf('https://nanacore-queue.netlify.app/?view=viewer&session=%EB%82%AE%EB%B0%A9')).toBe('낮방');
     expect(sessionOf('https://nanacore-queue.netlify.app/?view=viewer&session=%EB%B0%A4%EB%B0%A9')).toBe('밤방');
     expect(sessionOf('https://nanacore-queue.netlify.app/?view=viewer')).toBe('밤방');
+    expect(sessionOf(new URL('https://nanacore-queue.netlify.app/?view=viewer&session=낮방').href)).toBe('낮방'); // 한글로 입력
+  });
+  it('주소에 구분이 없으면 채널 이름(…방)으로 채움', () => {
+    const base = 'https://nanacore-queue.netlify.app/?view=viewer';
+    expect(queueSession(queuePageUrl(base, '낮방'))).toBe('낮방');
+    expect(queueSession(queuePageUrl(undefined, '나나 낮방'))).toBe('낮방');
+    expect(queueSession(queuePageUrl(`${base}&session=%EB%B0%A4%EB%B0%A9`, '낮방'))).toBe('밤방'); // 주소가 우선
+    expect(queuePageUrl(base, '1호점')).toBe(base);
+    expect(queuePageUrl(undefined, null)).toBeUndefined();
   });
   it('명단 이름에 앞뒤 문구가 붙어도 찾음', async () => {
     const salt = '0123456789abcdef0123456789abcdef';

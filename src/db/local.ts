@@ -67,6 +67,8 @@ export interface Watch {
   kind?: SiteKind;
   /** 대기열 주소 (사이트와 다를 수 있음, 열기용) */
   link?: string;
+  /** 서버에 마지막으로 보낸 대기열 주소 (채널 이름으로 낮방·밤방을 채운 것, '' = 기본 주소) */
+  pageUrlSent?: string;
   label: string;
   /** 닉네임 평문 — 휴대폰에만 */
   nickname?: string;
