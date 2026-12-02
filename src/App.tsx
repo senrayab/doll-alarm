@@ -5,7 +5,7 @@ import { UnauthorizedError } from './api/client';
 import { unreadCount } from './db/inbox';
 import { getWatch } from './db/local';
 import { emit, useLive } from './data/events';
-import { cleanupTestJob, refreshWatch } from './data/watches';
+import { cleanupTestJob, refreshWatch, syncQueueSessions } from './data/watches';
 import { match, navigate, useLocation } from './lib/router';
 import { usePullToRefresh } from './lib/pullToRefresh';
 import { reloadToUpdate, useAutoApplyOnReturn, useJustUpdated, useUpdateAvailable } from './lib/update';
@@ -64,6 +64,7 @@ export default function App({ onLocked }: { onLocked: () => void }) {
     loadPushState();
     cleanupTestJob().catch(() => {});
     syncAllHolidays().catch(() => {});
+    syncQueueSessions().catch(() => {});
     if (!('serviceWorker' in navigator)) return;
     const onMsg = (e: MessageEvent) => {
       if (e.data?.type === 'push') {

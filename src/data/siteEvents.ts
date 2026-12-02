@@ -42,18 +42,42 @@ const LIVE_FOR = 3 * 3600 * 1000;
 /** 시작 후 목록에 남는 시간 — 하루 종일 일정은 그날 끝까지 */
 const liveFor = (ev: Pick<SiteEvent, 'allDay'>) => (ev.allDay ? DAY : LIVE_FOR);
 
-/** 반복 일정의 이번(다음) 회차 시작 시각 */
-export function nextAt(ev: Pick<SiteEvent, 'at' | 'repeat' | 'allDay'>, now = Date.now()) {
-  const keep = liveFor(ev);
-  if (ev.repeat !== 'weekly' || ev.at > now - keep) return ev.at;
-  return ev.at + Math.ceil((now - keep - ev.at) / WEEK) * WEEK;
+type EvTime = Pick<SiteEvent, 'at' | 'repeat' | 'allDay' | 'weekdays'>;
+
+const kstWeekday = (t: number) => new Date(t + KST).getUTCDay();
+
+/** 매주 반복 요일들 (at 의 요일 포함, 월요일부터) */
+export function eventWeekdays(ev: Pick<SiteEvent, 'at' | 'weekdays'>) {
+  return [...new Set([kstWeekday(ev.at), ...(ev.weekdays ?? [])])].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7));
 }
 
-/** "매주 수요일" */
-export function repeatText(ev: Pick<SiteEvent, 'at' | 'repeat'>) {
-  if (ev.repeat !== 'weekly') return '';
-  return `매주 ${new Date(ev.at).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul', weekday: 'long' })}`;
+/** 매주 반복: 요일마다 첫 회차 시각 (at 부터 일주일 안) */
+function firstTimes(ev: EvTime) {
+  const base = kstWeekday(ev.at);
+  return eventWeekdays(ev).map((wd) => ev.at + ((wd - base + 7) % 7) * DAY);
 }
+const weeklyNext = (t0: number, now: number, keep: number) => (t0 > now - keep ? t0 : t0 + Math.ceil((now - keep - t0) / WEEK) * WEEK);
+
+/** 요일마다 이번(다음) 회차 시각 — 반복이 아니면 [at] */
+export function upcomingTimes(ev: EvTime, now = Date.now()) {
+  if (ev.repeat !== 'weekly') return [ev.at];
+  const keep = liveFor(ev);
+  return firstTimes(ev)
+    .map((t) => weeklyNext(t, now, keep))
+    .sort((a, b) => a - b);
+}
+
+/** 이번(다음) 회차 시작 시각 — 매주 반복이면 가장 가까운 요일 */
+export function nextAt(ev: EvTime, now = Date.now()) {
+  return upcomingTimes(ev, now)[0];
+}
+
+/** "매주 수요일", 여러 요일이면 "매주 화·수요일" */
+export function repeatText(ev: Pick<SiteEvent, 'at' | 'repeat' | 'weekdays'>) {
+  if (ev.repeat !== 'weekly') return '';
+  return `매주 ${eventWeekdays(ev).map((d) => WEEKDAY_NAMES[d]).join('·')}요일`;
+}
+export const WEEKDAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
 
 /** "11월 20일 (목) 21:00" */
 export function fmtEventTime(at: number) {
@@ -154,8 +178,7 @@ export function holidayDates(site: Site, channel: number | null = null, now = Da
   const out = new Set<string>();
   for (const ev of site.events ?? []) {
     if (!holidayPausesMonitoring(site, ev, channel)) continue;
-    const first = nextAt(ev, now);
-    const times = ev.repeat === 'weekly' ? Array.from({ length: 8 }, (_, i) => first + i * WEEK) : [ev.at];
+    const times = ev.repeat === 'weekly' ? upcomingTimes(ev, now).flatMap((first) => Array.from({ length: 8 }, (_, i) => first + i * WEEK)) : [ev.at];
     for (const t of times) {
       const d = msToKst(t).date;
       if (d >= today) out.add(d);
@@ -196,7 +219,11 @@ export async function addCustomType(name: string) {
 // ---------- 서버 미리 알림 ----------
 
 async function syncReminder(ev: SiteEvent, sub: PushSubscription | null): Promise<SiteEvent> {
-  const items = remindTimes(nextAt(ev), ev.remind, ev.repeat === 'weekly', Date.now(), !!ev.allDay);
+  // 매주 여러 요일이면 요일마다 (서버는 일정 하나에 8개까지, 매주 다시 잡음)
+  const items = upcomingTimes(ev)
+    .flatMap((t) => remindTimes(t, ev.remind, ev.repeat === 'weekly', Date.now(), !!ev.allDay))
+    .sort((a, b) => a.at - b.at)
+    .slice(0, 8);
   const headers = (token?: string) => {
     const h = new Headers({ 'Content-Type': 'application/json' });
     if (token) h.set('X-Job-Token', token);

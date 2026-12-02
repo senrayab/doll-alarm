@@ -1,9 +1,10 @@
 // 모니터링 등록·조회·변경·삭제 — 서버 작업과 휴대폰 기록을 함께 관리
 import { nicknameHash, randomSalt } from '../../shared/nickname';
+import { queuePageUrl, queueSession } from '../../shared/queue';
 import { isKeywordSnapshot, isQueueSnapshot, WEEKDAY_KO, type AnyConditions, type JobView, type QueueSnapshot, type Schedule } from '../../shared/types';
 import { apiFetch, UnauthorizedError } from '../api/client';
 import { deleteInboxByJob } from '../db/inbox';
-import { deleteSetting, deleteWatchRow, getSetting, getWatch, listWatches, putWatch, setSetting, type Site, type SiteKind, type Watch } from '../db/local';
+import { deleteSetting, deleteWatchRow, getSetting, getSite, getWatch, listWatches, putWatch, setSetting, type Site, type SiteKind, type Watch } from '../db/local';
 import { emit } from './events';
 
 export class JobGoneError extends Error {
@@ -55,14 +56,21 @@ export interface NewWatchInput {
   subscription: PushSubscription;
 }
 
+/** 채널 이름 (사이트 라이브 목록에서) */
+function channelName(site: Pick<Site, 'lives'> | null | undefined, liveIndex?: number | null) {
+  return liveIndex != null ? site?.lives?.[liveIndex]?.name : undefined;
+}
+
 export async function createWatch(input: NewWatchInput): Promise<Watch> {
   const { site, moduleId } = input;
   if (!moduleId) throw new Error('이 사이트는 자동 모니터링을 지원하지 않아요.');
   let params: unknown = {};
+  let pageUrl: string | undefined;
   if (moduleId === 'nanacore') {
     if (!input.nickname?.trim()) throw new Error('닉네임을 입력해 주세요.');
     const salt = randomSalt();
-    params = { salt, nicknameHash: await nicknameHash(salt, input.nickname), pageUrl: input.link };
+    pageUrl = queuePageUrl(input.link, channelName(site, input.liveIndex));
+    params = { salt, nicknameHash: await nicknameHash(salt, input.nickname), pageUrl };
   }
   if (moduleId === 'keyword') {
     if (!input.target?.url) throw new Error('모니터링할 페이지 주소를 입력해 주세요.');
@@ -90,6 +98,7 @@ export async function createWatch(input: NewWatchInput): Promise<Watch> {
     moduleId,
     kind: input.kind,
     link: input.link,
+    pageUrlSent: moduleId === 'nanacore' ? (pageUrl ?? '') : undefined,
     label: input.label.trim() || site.name,
     nickname: input.nickname?.trim() || undefined,
     liveIndex: input.liveIndex ?? null,
@@ -189,16 +198,23 @@ export async function updateWatch(w: Watch, patch: WatchPatch) {
     server.params = target;
     local.target = target;
   }
-  // 나나코어: 닉네임이나 대기열 주소가 바뀌면 대상 정보를 새로 보냄 (닉네임은 해시만)
+  // 나나코어: 닉네임·대기열 주소·방 구분(채널 이름으로 채운 낮방·밤방)이 바뀌면 대상 정보를 새로 보냄 (닉네임은 해시만)
   const nickChanged = nickname !== undefined && nickname.trim() !== (w.nickname ?? '');
   const linkChanged = link !== undefined && link !== (w.link ?? '');
-  if (nickChanged || linkChanged) {
-    const nick = nickChanged ? nickname!.trim() : (w.nickname ?? '');
-    if (!nick) throw new Error('닉네임을 입력해 주세요.');
-    const salt = randomSalt();
-    server.params = { salt, nicknameHash: await nicknameHash(salt, nick), pageUrl: (linkChanged ? link : w.link) || undefined };
-    if (nickChanged) local.nickname = nick;
-    if (linkChanged) local.link = link;
+  if (w.moduleId === 'nanacore') {
+    const nextLink = linkChanged ? link : w.link;
+    const nextLive = liveIndex !== undefined ? liveIndex : (w.liveIndex ?? null);
+    const pageUrl = queuePageUrl(nextLink, channelName(await getSite(w.siteId), nextLive));
+    const sessionMoved = queueSession(pageUrl) !== queueSession(w.pageUrlSent ?? w.link);
+    if (nickChanged || linkChanged || sessionMoved) {
+      const nick = nickChanged ? nickname!.trim() : (w.nickname ?? '');
+      if (!nick) throw new Error('닉네임을 입력해 주세요.');
+      const salt = randomSalt();
+      server.params = { salt, nicknameHash: await nicknameHash(salt, nick), pageUrl };
+      if (nickChanged) local.nickname = nick;
+      if (linkChanged) local.link = link;
+      local.pageUrlSent = pageUrl ?? '';
+    }
   }
   if (Object.keys(local).length) {
     cur = { ...((await getWatch(w.id)) ?? w), ...local };
@@ -217,6 +233,16 @@ export async function updateWatch(w: Watch, patch: WatchPatch) {
     emit('watches');
   }
   return cur;
+}
+
+/** 채널 이름이 낮방·밤방인데 서버가 다른 방 명단을 보고 있으면 맞춰 줌 (앱을 열 때·채널 이름을 바꿀 때) */
+export async function syncQueueSessions() {
+  for (const w of await listWatches()) {
+    if (w.lost || w.moduleId !== 'nanacore') continue;
+    await updateWatch(w, {}).catch((e) => {
+      if (!(e instanceof JobGoneError)) console.warn(e);
+    });
+  }
 }
 
 export async function checkWatchNow(w: Watch) {

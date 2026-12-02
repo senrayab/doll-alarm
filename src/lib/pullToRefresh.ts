@@ -13,6 +13,8 @@ export function usePullToRefresh(onRefresh: () => void) {
       // 맨 위에 있고, 입력칸이 아닐 때만
       const t = e.target as HTMLElement;
       if (window.scrollY > 0 || t.closest('input, textarea, select, [data-no-pull]')) return;
+      // 바텀시트·사진 보기처럼 위에 뜬 창이 있으면 새로고침하지 않음 (시트 끌어내리기와 겹침)
+      if (document.querySelector('[aria-modal="true"]')) return;
       startY = e.touches[0].clientY;
       dist = 0;
     };

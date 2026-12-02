@@ -23,6 +23,8 @@ export interface SiteEvent {
   remind: RemindKey[];
   /** 매주 반복 (at 은 첫 회차) */
   repeat?: 'weekly';
+  /** 매주 반복 요일들 (0=일 … 6=토, at 의 요일 포함) — 매주 화·수 휴방 등. 없으면 at 의 요일만 */
+  weekdays?: number[];
   /** 서버 알림 작업 */
   reminder?: { id: string; token: string };
 }
@@ -67,6 +69,8 @@ export interface Watch {
   kind?: SiteKind;
   /** 대기열 주소 (사이트와 다를 수 있음, 열기용) */
   link?: string;
+  /** 서버에 마지막으로 보낸 대기열 주소 (채널 이름으로 낮방·밤방을 채운 것, '' = 기본 주소) */
+  pageUrlSent?: string;
   label: string;
   /** 닉네임 평문 — 휴대폰에만 */
   nickname?: string;

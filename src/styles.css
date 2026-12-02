@@ -819,9 +819,12 @@ a.as-button { display: flex; align-items: center; justify-content: center; gap: 
   display: grid;
   gap: 14px;
   animation: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  overscroll-behavior: contain;
 }
 .sheet h2 { padding: 0 6px; }
-.sheet-grip { justify-self: center; width: 40px; height: 5px; border-radius: 99px; background: var(--line); }
+.sheet-grip { display: block; width: 40px; height: 5px; border-radius: 99px; background: var(--line); }
+/* 손잡이: 위아래로 넉넉히 잡히게 (끌어내려 닫기) */
+.sheet-grip-area { display: grid; place-items: center; margin: -10px -16px -6px; padding: 12px 0 10px; touch-action: none; }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 

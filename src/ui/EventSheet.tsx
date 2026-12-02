@@ -2,7 +2,7 @@
 import { Bell, Plus, Save, Trash2, CalendarX2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { RemindKey, Site, SiteEvent } from '../db/local';
-import { addCustomType, ALL_DAY_REMIND, channelLabel, customTypes, eventChannels, HOLIDAY, repeatText, DEFAULT_REMIND, deleteEvent, kstToMs, msToKst, PRESET_TYPES, REMIND_OPTIONS, saveEvent } from '../data/siteEvents';
+import { addCustomType, ALL_DAY_REMIND, eventWeekdays, WEEKDAY_NAMES, channelLabel, customTypes, eventChannels, HOLIDAY, repeatText, DEFAULT_REMIND, deleteEvent, kstToMs, msToKst, PRESET_TYPES, REMIND_OPTIONS, saveEvent } from '../data/siteEvents';
 import { siteLives } from '../data/sites';
 import { usePush } from '../push/store';
 import { Sheet } from './TypeList';
@@ -36,6 +36,12 @@ export function EventSheet({
     });
   const [remind, setRemind] = useState<RemindKey[]>(event?.remind ?? DEFAULT_REMIND);
   const [weekly, setWeekly] = useState(event?.repeat === 'weekly');
+  // 매주 반복 요일 더하기 (매주 화·수 휴방 등) — 고른 날짜의 요일은 늘 들어감
+  const [extraDays, setExtraDays] = useState<number[]>(event?.weekdays ?? []);
+  const [pickDays, setPickDays] = useState(false);
+  const baseDay = date ? new Date(`${date}T00:00:00Z`).getUTCDay() : null;
+  const weekdays = baseDay == null ? [] : eventWeekdays({ at: kstToMs(date, '00:00'), weekdays: extraDays });
+  const toggleDay = (d: number) => setExtraDays(weekdays.includes(d) ? weekdays.filter((x) => x !== d) : [...weekdays, d]);
   const [custom, setCustom] = useState<string[]>([]);
   const [adding, setAdding] = useState(false);
   const [newType, setNewType] = useState('');
@@ -87,6 +93,7 @@ export function EventSheet({
         channels,
         liveIndex: undefined,
         repeat: weekly ? 'weekly' : undefined,
+        weekdays: weekly && weekdays.length > 1 ? weekdays : undefined,
         reminder: event?.reminder,
       };
       await saveEvent(site.id, ev, push.subscription);
@@ -181,9 +188,41 @@ export function EventSheet({
               한 번만
             </button>
             <button type="button" role="radio" aria-checked={weekly} className="chip" onClick={() => setWeekly(true)}>
-              {date ? repeatText({ at: kstToMs(date, time || '00:00'), repeat: 'weekly' }) : '매주'}
+              {date ? repeatText({ at: kstToMs(date, time || '00:00'), repeat: 'weekly', weekdays: weekly ? weekdays : undefined }) : '매주'}
             </button>
+            {date && !(weekly && pickDays) && (
+              <button
+                type="button"
+                className="chip ev-plus"
+                aria-label="반복 요일 추가"
+                onClick={() => {
+                  setWeekly(true);
+                  setPickDays(true);
+                }}
+              >
+                <Plus size={16} />
+              </button>
+            )}
           </div>
+          {weekly && pickDays && baseDay != null && (
+            <div className="day-picker">
+              <div className="chips" role="group" aria-label="반복 요일">
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    role="checkbox"
+                    aria-checked={weekdays.includes(d)}
+                    aria-disabled={d === baseDay}
+                    className={`chip day ${d === 0 ? 'sun' : d === 6 ? 'sat' : ''}`}
+                    onClick={() => d !== baseDay && toggleDay(d)}
+                  >
+                    {WEEKDAY_NAMES[d]}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {lives.length > 0 && (
