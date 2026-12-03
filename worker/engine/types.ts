@@ -68,5 +68,12 @@ export function snapshotFromRows(rows: { position: number; status: string; mine:
     waiting: pending.length,
     mineCount: mineRows.length,
     mineDone: mineRows.filter((r) => r.status === 'done' || r.status === 'skipped').length,
+    mine:
+      mineRows.length > 1
+        ? [...mineRows]
+            .sort((a, b) => a.position - b.position)
+            .slice(0, 10)
+            .map((r) => ({ position: r.position, done: r.status === 'done' || r.status === 'skipped' }))
+        : undefined,
   };
 }

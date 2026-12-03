@@ -80,6 +80,12 @@ export function evaluate(prev: QueueSnapshot | null, cur: QueueSnapshot, cond: Q
     return { events, stop };
   }
 
+  // 주문 여러 건: 앞 주문이 끝나고 다음 내 주문으로 넘어감 (모니터링은 계속)
+  if (cur.status === 'pending' && prev.position != null && prev.position !== cur.position && cur.mine?.some((m) => m.position === prev.position && m.done)) {
+    push({ type: 'orderDone', title: '주문 1건 완료', body: `${pad(prev.position)}번 순서가 끝났어요 · 다음 ${pad(cur.position)}번 · ${aheadText(cur)}` }, true);
+    return { events, stop };
+  }
+
   if (cur.status === 'pending') {
     if (prev.position !== cur.position) {
       push({ type: 'position', title: '대기 순번 변경', body: `현재 대기 순번이 ${pad(cur.position)}번으로 변경되었습니다.` }, cond.position);
@@ -136,6 +142,7 @@ const PRIORITY: Record<WatchEvent['type'], number> = {
   turn: 0,
   gone: 1,
   finished: 2,
+  orderDone: 2,
   error: 3,
   appeared: 4,
   ahead: 5,

@@ -19,6 +19,8 @@ export interface QueueSnapshot {
   mineCount?: number;
   /** 그중 끝난 주문 수 */
   mineDone?: number;
+  /** 내 주문들의 순번 (순번 순, 끝났는지) — 2건 이상일 때 */
+  mine?: { position: number; done: boolean }[];
 }
 
 export interface QueueConditions {
@@ -109,6 +111,7 @@ export type EventType =
   | 'ahead'
   | 'turn'
   | 'finished'
+  | 'orderDone'
   | 'gone'
   | 'error'
   | 'recovered'
