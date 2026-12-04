@@ -125,7 +125,9 @@ export class WatchJob extends DurableObject<Env> {
     }
     const now = Date.now();
     const w = scheduleWindow(now, s.schedule, s.skipDates);
-    const at = w.inWindow || s.follow ? now + (immediate ? 0 : s.intervalSec * 1000) : w.nextStart;
+    let at = w.inWindow || s.follow ? now + (immediate ? 0 : s.intervalSec * 1000) : w.nextStart;
+    // 사이트가 막았으면(429) 풀릴 때까지 기다림
+    if (!immediate && s.slowUntil && s.slowUntil > at) at = s.slowUntil;
     await this.ctx.storage.setAlarm(at);
     return at;
   }

@@ -1,6 +1,6 @@
 // 키워드 모니터링 — 사용자가 등록한 공개 페이지에 키워드가 나타나거나 사라지면 알림
 import type { KeywordSnapshot, ProbeResult } from '../../shared/types';
-import { ModuleError, type KeywordModule, type ModuleContext } from '../engine/types';
+import { ModuleError, rateLimitError, type KeywordModule, type ModuleContext } from '../engine/types';
 import { checkPublicUrl, checkRobots, extractText, fetchPage, findKeywords, looksJsOnly, looksLikeLogin } from './web';
 
 export interface KeywordParams {
@@ -35,6 +35,8 @@ export const keyword: KeywordModule<KeywordParams> = {
     const allowed = await checkRobots(u, ctx.fetch, ctx.now, { get: ctx.cacheGet, put: ctx.cachePut });
     if (!allowed) throw new ModuleError('사이트의 robots.txt 가 이 페이지의 자동 접근을 막고 있어요', false);
     const page = await fetchPage(u, ctx.fetch);
+    const limited = rateLimitError(page.status, page.retryAfter);
+    if (limited) throw limited;
     if (!page.status || page.status >= 400) throw new ModuleError(`페이지 응답 오류 (${page.status})`);
     const { title, text } = extractText(page.html);
     if (looksLikeLogin(page, text)) throw new ModuleError('로그인 화면으로 바뀌어 내용을 볼 수 없어요', false);

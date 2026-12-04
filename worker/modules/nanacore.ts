@@ -2,7 +2,7 @@
 // 서버에는 닉네임 해시만 있고, 명단의 각 닉네임을 여러 형태로 해시해 비교한다 ("(러브픽)라피누0001" → "라피누0001").
 import { matchesNickname } from '../../shared/nickname';
 import { DEFAULT_VIEWER_URL, queueSession } from '../../shared/queue';
-import { ModuleError, snapshotFromRows, type ModuleContext, type QueueModule } from '../engine/types';
+import { ModuleError, rateLimitError, snapshotFromRows, type ModuleContext, type QueueModule } from '../engine/types';
 import { checkPublicUrl } from './web';
 
 const CONFIG_TTL = 6 * 3600 * 1000;
@@ -115,6 +115,8 @@ export const nanacore: QueueModule<NanacoreParams> = {
       cfg = await loadConfig(ctx, true, pageUrl);
       res = await fetchRows(ctx, cfg, session);
     }
+    const limited = rateLimitError(res.status, res.headers.get('retry-after'));
+    if (limited) throw limited;
     if (!res.ok) throw new ModuleError(`대기열 응답 오류 (${res.status})`);
     const rows = parseRows(await res.json());
 

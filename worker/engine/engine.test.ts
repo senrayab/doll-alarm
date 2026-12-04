@@ -7,7 +7,7 @@ import { queuePageUrl, queueSession } from '../../shared/queue';
 import { crossedMilestones, evaluate, mergeForPush } from './evaluate';
 import { runCheck, type JobState, type PushMessage } from './run';
 import { daysText, isValidSchedule, scheduleWindow } from './schedule';
-import { ModuleError, snapshotFromRows, type QueueModule, type SiteModule } from './types';
+import { ModuleError, rateLimitError, snapshotFromRows, type QueueModule, type SiteModule } from './types';
 
 const C = DEFAULT_QUEUE_CONDITIONS;
 const snap = (o: Partial<QueueSnapshot>): QueueSnapshot => ({
@@ -317,6 +317,32 @@ describe('runCheck', () => {
     expect(sent).toEqual(['error', 'started']);
     expect(s.history.slice(0, 2).map((h) => h.type).sort()).toEqual(['recovered', 'started']);
     expect(s.consecutiveErrors).toBe(0);
+  });
+
+  it('사이트가 막으면(429) 점점 길게 쉬고, 풀리면 원래대로', async () => {
+    let limited = true;
+    const mod: QueueModule = {
+      ...(demo as QueueModule),
+      fetchSnapshot: async () => {
+        if (limited) throw rateLimitError(429, null)!;
+        return snap({});
+      },
+    };
+    let s = base();
+    const run = async () => ({ state: s } = await runCheck(s, { module: mod, ctx: noCache, now: 0, sendPush: async () => ({ status: 201, gone: false }) }));
+    await run();
+    expect(s.slowUntil).toBe(5 * 60_000);
+    await run();
+    expect(s.slowUntil).toBe(10 * 60_000);
+    for (let i = 0; i < 6; i++) await run();
+    expect(s.slowUntil).toBe(60 * 60_000); // 최대 1시간
+    expect(s.lastError).toContain('429');
+    limited = false;
+    await run();
+    expect(s.slowUntil).toBeNull();
+    // 사이트가 알려 준 시간(초)
+    expect(rateLimitError(429, '120')!.slowDownMs).toBe(120_000);
+    expect(rateLimitError(404, null)).toBeNull();
   });
 
   it('조건에서 끈 알림은 보내지 않고 기록만', async () => {
