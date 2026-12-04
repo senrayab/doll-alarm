@@ -104,7 +104,8 @@ export async function runCheck(input: JobState, deps: RunDeps): Promise<RunOutco
       const msg = e instanceof ModuleError ? e.message : `확인 실패: ${e instanceof Error ? e.message : String(e)}`;
       state.consecutiveErrors += 1;
       state.lastError = msg;
-      if (e instanceof ModuleError && e.slowDownMs != null) {
+      // 키워드 모니터링만 (대기열은 차례를 놓치면 안 되니 원래 간격대로)
+      if (isKw && e instanceof ModuleError && e.slowDownMs != null) {
         // 막힌 동안 계속 두드리면 더 오래 막히니 점점 길게 쉼: 5분 → 10분 → 20분 … 최대 1시간 (사이트가 알려 준 시간보다는 길게)
         const backoff = Math.min(SLOW_MAX_MS, SLOW_BASE_MS * 2 ** Math.min(state.consecutiveErrors - 1, 4));
         state.slowUntil = now + Math.max(backoff, Math.min(e.slowDownMs, SLOW_MAX_MS));

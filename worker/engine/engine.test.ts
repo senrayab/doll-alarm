@@ -319,15 +319,18 @@ describe('runCheck', () => {
     expect(s.consecutiveErrors).toBe(0);
   });
 
-  it('사이트가 막으면(429) 점점 길게 쉬고, 풀리면 원래대로', async () => {
+  it('키워드: 사이트가 막으면(429) 점점 길게 쉬고, 풀리면 원래대로 · 대기열은 쉬지 않음', async () => {
     let limited = true;
-    const mod: QueueModule = {
+    const mod = {
       ...(demo as QueueModule),
+      kind: 'keyword',
       fetchSnapshot: async () => {
         if (limited) throw rateLimitError(429, null)!;
-        return snap({});
+        return { kind: 'keyword', found: [], title: null, textLength: 1 };
       },
-    };
+    } as unknown as SiteModule;
+    const q = await runCheck(base(), { module: { ...(demo as QueueModule), fetchSnapshot: async () => { throw rateLimitError(429, null)!; } }, ctx: noCache, now: 0, sendPush: async () => ({ status: 201, gone: false }) });
+    expect(q.state.slowUntil).toBeUndefined();
     let s = base();
     const run = async () => ({ state: s } = await runCheck(s, { module: mod, ctx: noCache, now: 0, sendPush: async () => ({ status: 201, gone: false }) }));
     await run();
