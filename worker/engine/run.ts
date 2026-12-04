@@ -18,6 +18,8 @@ import { evaluate, evaluateKeyword, mergeForPush } from './evaluate';
 import { ModuleError, type ModuleContext, type SiteModule } from './types';
 
 export const ERROR_NOTIFY_AFTER = 3;
+const SLOW_BASE_MS = 5 * 60_000;
+const SLOW_MAX_MS = 60 * 60_000;
 export const MAX_RUN_MS = 24 * 3600 * 1000; // 예약 없이 켜 둔 대기열 모니터링은 24시간 뒤 자동 중지
 export const MAX_RUN_KEYWORD_MS = 7 * 24 * 3600 * 1000; // 키워드(재입고 등)는 7일
 const HISTORY_MAX = 30;
@@ -46,6 +48,8 @@ export interface JobState {
   errorNotified: boolean;
   /** 예약 시간 밖이어도 다음 한 번은 확인 ("지금 확인" 버튼) */
   forceOnce?: boolean;
+  /** 사이트가 요청이 많다고 막아서(429) 이때까지 쉼 */
+  slowUntil?: number | null;
   /** 예약 시간 밖인데 내 순서가 이미 진행 중 — 끝날 때까지 계속 확인 */
   follow?: boolean;
   /** 시작할 때 이미 완료돼 있던 내 순번 — 이 줄은 무시하고 새 등록을 기다림 (여러 번 구매) */
@@ -100,6 +104,12 @@ export async function runCheck(input: JobState, deps: RunDeps): Promise<RunOutco
       const msg = e instanceof ModuleError ? e.message : `확인 실패: ${e instanceof Error ? e.message : String(e)}`;
       state.consecutiveErrors += 1;
       state.lastError = msg;
+      // 키워드 모니터링만 (대기열은 차례를 놓치면 안 되니 원래 간격대로)
+      if (isKw && e instanceof ModuleError && e.slowDownMs != null) {
+        // 막힌 동안 계속 두드리면 더 오래 막히니 점점 길게 쉼: 5분 → 10분 → 20분 … 최대 1시간 (사이트가 알려 준 시간보다는 길게)
+        const backoff = Math.min(SLOW_MAX_MS, SLOW_BASE_MS * 2 ** Math.min(state.consecutiveErrors - 1, 4));
+        state.slowUntil = now + Math.max(backoff, Math.min(e.slowDownMs, SLOW_MAX_MS));
+      }
       if (state.consecutiveErrors >= ERROR_NOTIFY_AFTER && !state.errorNotified) {
         state.errorNotified = true;
         const ev: WatchEvent = { type: 'error', title: '모니터링 오류', body: `${isKw ? '페이지를' : '대기열 정보를'} 확인할 수 없습니다. (${msg})`, at: now };
@@ -116,6 +126,7 @@ export async function runCheck(input: JobState, deps: RunDeps): Promise<RunOutco
       state.consecutiveErrors = 0;
       state.errorNotified = false;
       state.lastError = null;
+      state.slowUntil = null;
       state.lastOkAt = now;
 
       // 시작 시점에 이미 끝난 순번(지난 구매)은 "완료"로 치지 않고 새 등록을 기다림

@@ -85,7 +85,14 @@ function validInterval(sec: unknown, min: number): sec is number {
 
 export class WatchJob extends DurableObject<Env> {
   private async load() {
-    return this.ctx.storage.get<JobState>(STATE);
+    const s = await this.ctx.storage.get<JobState>(STATE);
+    // 최소 주기가 올라간 모듈(키워드 1분 → 3분): 예전 작업도 맞춰 둠
+    const min = s ? getModule(s.moduleId)?.minIntervalSec : undefined;
+    if (s && min && s.intervalSec < min) {
+      s.intervalSec = min;
+      await this.save(s);
+    }
+    return s;
   }
 
   private async save(s: JobState) {
@@ -125,7 +132,9 @@ export class WatchJob extends DurableObject<Env> {
     }
     const now = Date.now();
     const w = scheduleWindow(now, s.schedule, s.skipDates);
-    const at = w.inWindow || s.follow ? now + (immediate ? 0 : s.intervalSec * 1000) : w.nextStart;
+    let at = w.inWindow || s.follow ? now + (immediate ? 0 : s.intervalSec * 1000) : w.nextStart;
+    // 사이트가 막았으면(429) 풀릴 때까지 기다림
+    if (!immediate && s.slowUntil && s.slowUntil > at) at = s.slowUntil;
     await this.ctx.storage.setAlarm(at);
     return at;
   }

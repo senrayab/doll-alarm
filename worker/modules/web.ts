@@ -120,6 +120,8 @@ export interface Page {
   finalUrl: string;
   html: string;
   contentType: string;
+  /** 429·503 일 때 사이트가 알려 준 대기 시간 */
+  retryAfter: string | null;
 }
 
 export async function fetchPage(u: URL, f: typeof fetch): Promise<Page> {
@@ -164,7 +166,7 @@ export async function fetchPage(u: URL, f: typeof fetch): Promise<Page> {
   } catch {
     html = new TextDecoder().decode(buf);
   }
-  return { status: res.status, finalUrl, html, contentType };
+  return { status: res.status, finalUrl, html, contentType, retryAfter: res.headers.get('retry-after') };
 }
 
 // ---------- 본문 글자 ----------

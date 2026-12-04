@@ -7,7 +7,7 @@ import { queuePageUrl, queueSession } from '../../shared/queue';
 import { crossedMilestones, evaluate, mergeForPush } from './evaluate';
 import { runCheck, type JobState, type PushMessage } from './run';
 import { daysText, isValidSchedule, scheduleWindow } from './schedule';
-import { ModuleError, snapshotFromRows, type QueueModule, type SiteModule } from './types';
+import { ModuleError, rateLimitError, snapshotFromRows, type QueueModule, type SiteModule } from './types';
 
 const C = DEFAULT_QUEUE_CONDITIONS;
 const snap = (o: Partial<QueueSnapshot>): QueueSnapshot => ({
@@ -36,6 +36,25 @@ describe('snapshotFromRows', () => {
     const r = snapshotFromRows([...rows, { position: 1, status: 'done', mine: true }, { position: 9, status: 'pending', mine: true }].map((x, i) => (i === 0 ? { ...x } : x)));
     expect(r.position).toBe(4);
     expect(r).toMatchObject({ mineCount: 3, mineDone: 1 });
+    expect(r.mine).toEqual([{ position: 1, done: true }, { position: 4, done: false }, { position: 9, done: false }]);
+  });
+  it('주문 2건: 앞 주문이 끝나면 다음 주문으로 넘어가고, 알림 1건 완료 · 모니터링 계속', () => {
+    const two = (s4: string, cur: number) => [
+      ...[1, 2, 3, 5, 7].map((p) => ({ position: p, status: p < cur ? 'done' : p === cur ? 'current' : 'pending', mine: false })),
+      { position: 4, status: s4, mine: true },
+      { position: 6, status: 'pending', mine: true },
+    ];
+    const a = snapshotFromRows(two('current', 0));
+    expect(a).toMatchObject({ position: 4, status: 'current', mine: [{ position: 4, done: false }, { position: 6, done: false }] });
+    const b = snapshotFromRows(two('done', 5));
+    expect(b).toMatchObject({ position: 6, status: 'pending', ahead: 1 });
+    const r = evaluate(a, b, DEFAULT_QUEUE_CONDITIONS, 0);
+    expect(r.stop).toBe(false);
+    expect(r.events.map((e) => e.type)).toEqual(['orderDone']);
+    expect(r.events[0].body).toBe('004번 순서가 끝났어요 · 다음 006번 · 바로 다음 순서예요');
+    // 마지막 주문까지 끝나면 완료
+    const c = snapshotFromRows(two('done', 0).map((x) => (x.position === 6 ? { ...x, status: 'done' } : x)));
+    expect(evaluate(b, c, DEFAULT_QUEUE_CONDITIONS, 0)).toMatchObject({ stop: true });
   });
   it('진행 중이면 ahead 0', () => {
     const r = snapshotFromRows(rows.map((x) => (x.position === 2 ? { ...x, mine: true } : { ...x, mine: false })));
@@ -298,6 +317,35 @@ describe('runCheck', () => {
     expect(sent).toEqual(['error', 'started']);
     expect(s.history.slice(0, 2).map((h) => h.type).sort()).toEqual(['recovered', 'started']);
     expect(s.consecutiveErrors).toBe(0);
+  });
+
+  it('키워드: 사이트가 막으면(429) 점점 길게 쉬고, 풀리면 원래대로 · 대기열은 쉬지 않음', async () => {
+    let limited = true;
+    const mod = {
+      ...(demo as QueueModule),
+      kind: 'keyword',
+      fetchSnapshot: async () => {
+        if (limited) throw rateLimitError(429, null)!;
+        return { kind: 'keyword', found: [], title: null, textLength: 1 };
+      },
+    } as unknown as SiteModule;
+    const q = await runCheck(base(), { module: { ...(demo as QueueModule), fetchSnapshot: async () => { throw rateLimitError(429, null)!; } }, ctx: noCache, now: 0, sendPush: async () => ({ status: 201, gone: false }) });
+    expect(q.state.slowUntil).toBeUndefined();
+    let s = base();
+    const run = async () => ({ state: s } = await runCheck(s, { module: mod, ctx: noCache, now: 0, sendPush: async () => ({ status: 201, gone: false }) }));
+    await run();
+    expect(s.slowUntil).toBe(5 * 60_000);
+    await run();
+    expect(s.slowUntil).toBe(10 * 60_000);
+    for (let i = 0; i < 6; i++) await run();
+    expect(s.slowUntil).toBe(60 * 60_000); // 최대 1시간
+    expect(s.lastError).toContain('429');
+    limited = false;
+    await run();
+    expect(s.slowUntil).toBeNull();
+    // 사이트가 알려 준 시간(초)
+    expect(rateLimitError(429, '120')!.slowDownMs).toBe(120_000);
+    expect(rateLimitError(404, null)).toBeNull();
   });
 
   it('조건에서 끈 알림은 보내지 않고 기록만', async () => {

@@ -1268,3 +1268,9 @@ h3.with-icon svg { flex-shrink: 0; }
 .ph-thumb.is-given img { filter: grayscale(0.55) brightness(0.97); }
 .pv-actions { display: flex; gap: 8px; }
 .pv-btn:disabled { opacity: 0.5; }
+
+/* 이번 회차 주문: 내 순번들 (끝난 건 흐리게 + 체크) */
+.mine-list { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.mine-list > span { display: inline-flex; align-items: center; gap: 2px; }
+.mine-list > span i { font-style: normal; color: var(--text-3); margin: 0 4px; }
+.mine-list .is-done { color: var(--text-3); }

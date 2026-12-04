@@ -16,9 +16,22 @@ export class ModuleError extends Error {
   constructor(
     message: string,
     readonly retryable = true,
+    /** 사이트가 요청이 많다고 막음 (429·503) — 이만큼(ms, 0 = 알아서) 쉬었다가 다시 */
+    readonly slowDownMs: number | null = null,
   ) {
     super(message);
   }
+}
+
+/** 429·503 응답이면 잠시 쉬라는 오류 (Retry-After 가 있으면 그만큼) */
+export function rateLimitError(status: number, retryAfter: string | null) {
+  if (status !== 429 && status !== 503) return null;
+  let ms = 0;
+  if (retryAfter) {
+    const sec = Number(retryAfter);
+    ms = Number.isFinite(sec) ? sec * 1000 : Math.max(0, Date.parse(retryAfter) - Date.now()) || 0;
+  }
+  return new ModuleError(`사이트가 요청이 많다고 잠시 막았어요 (${status})`, true, ms);
 }
 
 export interface QueueModule<P = unknown> {
@@ -68,5 +81,12 @@ export function snapshotFromRows(rows: { position: number; status: string; mine:
     waiting: pending.length,
     mineCount: mineRows.length,
     mineDone: mineRows.filter((r) => r.status === 'done' || r.status === 'skipped').length,
+    mine:
+      mineRows.length > 1
+        ? [...mineRows]
+            .sort((a, b) => a.position - b.position)
+            .slice(0, 10)
+            .map((r) => ({ position: r.position, done: r.status === 'done' || r.status === 'skipped' }))
+        : undefined,
   };
 }

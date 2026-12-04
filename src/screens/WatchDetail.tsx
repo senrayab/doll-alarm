@@ -2,7 +2,7 @@
 import { NicknameField, resolveNickname } from '../ui/NicknameField';
 import { ChannelPicker } from '../ui/ChannelPicker';
 import { syncHolidays } from '../data/siteEvents';
-import { /* Check, */ ChevronDown, ExternalLink, Info, Link2Off, Pause, Play, RefreshCw, Save, Trash2, Settings } from 'lucide-react';
+import { Check, ChevronDown, ExternalLink, Info, Link2Off, Pause, Play, RefreshCw, Save, Trash2, Settings } from 'lucide-react';
 import { useState } from 'react';
 import { daysText, isKeywordSnapshot, isQueueSnapshot, type AnyConditions, type KeywordConditions, type QueueConditions, type Schedule } from '../../shared/types';
 import { getSite, getWatch, /* listSites, */ type Watch, type LiveChannel } from '../db/local';
@@ -214,6 +214,8 @@ export default function WatchDetail({ id, onError, onInfo }: { id: string; onErr
   const channelName = w.liveIndex != null && site ? siteLives(site)[w.liveIndex]?.name : undefined;
   const tone = kindTone(w);
   const h = headline(w);
+  // 주문이 여러 건이면 지금 보는 순번 다음의 내 순번
+  const nextMine = last?.found ? (last.mine?.find((m) => !m.done && m.position > (last.position ?? 0))?.position ?? null) : null;
 
   async function run(fn: () => Promise<unknown>) {
     setBusy(true);
@@ -281,7 +283,7 @@ export default function WatchDetail({ id, onError, onInfo }: { id: string; onErr
           </Aura>
           {!w.lost && (
             <PillBar
-              left={isKw ? { value: String(w.target?.keywords.length ?? 0), label: '키워드' } : { value: last?.found ? fmtNo(last.position) : '—', label: '내 순번' }}
+              left={isKw ? { value: String(w.target?.keywords.length ?? 0), label: '키워드' } : { value: last?.found ? fmtNo(last.position) : '—', label: nextMine != null ? `내 순번 · 다음 ${fmtNo(nextMine)}` : '내 순번' }}
               right={isKw ? { value: kw ? String(kw.found.length) : '—', label: '발견' } : { value: fmtNo(last?.currentPosition), label: '진행 중' }}
               live={!!v?.running && v.inWindow !== false}
             >
@@ -367,9 +369,22 @@ export default function WatchDetail({ id, onError, onInfo }: { id: string; onErr
               {!!last?.mineCount && (
                 <li>
                   <span>이번 회차 주문</span>
-                  <span className="num">
-                    {last.mineCount}건{last.mineDone ? ` · ${last.mineDone}건 완료` : ''}
-                  </span>
+                  {last.mine && last.mine.length > 1 ? (
+                    <span className="num mine-list">
+                      {last.mine.map((m, i) => (
+                        <span key={m.position} className={m.done ? 'is-done' : ''}>
+                          {i > 0 && <i aria-hidden> · </i>}
+                          {fmtNo(m.position)}
+                          {m.done && <Check size={13} aria-label="완료" />}
+                        </span>
+                      ))}
+                      번
+                    </span>
+                  ) : (
+                    <span className="num">
+                      {last.mineCount}건{last.mineDone ? ` · ${last.mineDone}건 완료` : ''}
+                    </span>
+                  )}
                 </li>
               )}
               </>
