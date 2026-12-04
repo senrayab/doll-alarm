@@ -27,7 +27,7 @@ export const keyword: KeywordModule<KeywordParams> = {
   id: 'keyword',
   name: '키워드 모니터링',
   kind: 'keyword',
-  minIntervalSec: 60, // 일반 사이트 부담 고려
+  minIntervalSec: 180, // 일반 사이트 부담 고려 (1분이면 막히는 사이트가 있어 3분부터)
   parseParams: parseKeywordParams,
 
   async fetchSnapshot(params, ctx: ModuleContext): Promise<KeywordSnapshot> {

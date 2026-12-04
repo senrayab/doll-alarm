@@ -57,7 +57,7 @@ export function detectKnown(url: string): KnownSite | null {
 }
 
 /** 모듈별 최소 확인 주기 (서버 모듈과 같은 값) */
-export const MODULE_MIN_INTERVAL: Record<string, number> = { nanacore: 15, demo: 15, keyword: 60 };
+export const MODULE_MIN_INTERVAL: Record<string, number> = { nanacore: 15, demo: 15, keyword: 180 };
 
 export type SiteState = 'ok' | 'login' | 'check' | 'unsupported' | 'paused';
 
