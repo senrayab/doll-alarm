@@ -15,7 +15,7 @@ export interface Photo {
   blob: Blob;
   /** 목록용 작은 그림 (webp) */
   thumb: Blob;
-  /** 떠나보낸 인형 — 교환했어요 / 양도했어요 (없으면 가지고 있음) */
+  /** 떠나보낸 인형 — 교환했어요 / 양도했어요 / 선물했어요 (없으면 가지고 있음) */
   status?: PhotoStatus;
   statusAt?: number;
   /** 목록 순서 기준 (없으면 takenAt) — 교환으로 받은 인형은 보낸 인형 자리에 */
@@ -26,8 +26,8 @@ export interface Photo {
   tradedTo?: string;
 }
 
-export type PhotoStatus = 'traded' | 'given';
-export const STATUS_LABEL: Record<PhotoStatus, string> = { traded: '교환', given: '양도' };
+export type PhotoStatus = 'traded' | 'given' | 'gifted';
+export const STATUS_LABEL: Record<PhotoStatus, string> = { traded: '교환', given: '양도', gifted: '선물' };
 
 interface PhotoDB extends DBSchema {
   photos: { key: string; value: Photo; indexes: { siteId: string } };

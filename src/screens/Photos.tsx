@@ -1,5 +1,5 @@
 // 내 인형 — 산 인형 스크린샷을 사이트별로 모아 보기 (사진은 휴대폰에만)
-import { Archive, ArrowLeftRight, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
+import { Archive, ArrowLeftRight, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSetting, listSites, type Site } from '../db/local';
 import { listPhotos, STATUS_LABEL, type Photo, type PhotoStatus } from '../db/photos';
@@ -11,7 +11,7 @@ import { Sheet } from '../ui/TypeList';
 
 const ETC = '__etc';
 /** 썸네일 라벨 — 교환은 악수, 양도는 눈물 */
-const STATUS_EMOJI: Record<PhotoStatus, string> = { traded: '🤝', given: '🥲' };
+const STATUS_EMOJI: Record<PhotoStatus, string> = { traded: '🤝', given: '🥲', gifted: '🎁' };
 type Filter = 'all' | string;
 
 /** Blob → 화면용 주소 (안 보이게 되면 정리) */
@@ -92,7 +92,7 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
   };
   const [adding, setAdding] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  // 가지고 있는 인형 / 교환·양도로 떠나보낸 인형
+  // 가지고 있는 인형 / 교환·양도·선물로 떠나보낸 인형
   const [sent, setSent] = useState(false);
   const sentCount = (photos ?? []).filter((p) => p.status).length;
   useEffect(() => {
@@ -147,7 +147,7 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
                   <Heart size={14} aria-hidden /> 가지고 있어요 <small className="num">{photos.length - sentCount}</small>
                 </button>
                 <button role="tab" aria-selected={sent} onClick={() => (setSent(true), setFilter('all'))}>
-                  <ArrowLeftRight size={14} aria-hidden /> 교환·양도 <small className="num">{sentCount}</small>
+                  <ArrowLeftRight size={14} aria-hidden /> 떠나보낸 <small className="num">{sentCount}</small>
                 </button>
               </div>
             )}
@@ -163,7 +163,7 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
                 ))}
               </div>
             )}
-            {!shown.length && <p className="hint page-hint">{sent ? '교환·양도한 인형이 없어요.' : '모두 교환·양도했어요.'}</p>}
+            {!shown.length && <p className="hint page-hint">{sent ? '떠나보낸 인형이 없어요.' : '모두 떠나보냈어요.'}</p>}
             {backupOld && (
               <button className="ph-backup" onClick={() => navigate('/settings')}>
                 <Archive size={14} aria-hidden /> {lastBackup ? '마지막 백업 뒤로 사진이 늘었어요' : '사진을 백업해 두면 휴대폰을 바꿔도 안전해요'} · <u>백업하기</u>
@@ -446,15 +446,15 @@ function Viewer({
           <Store size={14} aria-hidden /> {siteName(p)}
         </button>
         <button className={`pv-site pv-status ${p.status ?? ''}`} onClick={() => setMarking(true)}>
-          {p.status === 'traded' ? <ArrowLeftRight size={14} aria-hidden /> : p.status === 'given' ? <Gift size={14} aria-hidden /> : <Heart size={14} aria-hidden />}
+          {p.status === 'traded' ? <ArrowLeftRight size={14} aria-hidden /> : p.status === 'given' ? <HandCoins size={14} aria-hidden /> : p.status === 'gifted' ? <Gift size={14} aria-hidden /> : <Heart size={14} aria-hidden />}
           {p.status ? `${STATUS_LABEL[p.status]}했어요` : '가지고 있어요'}
         </button>
         <small>{date}</small>
       </div>
       {marking && (
         <Sheet title="이 인형은…" onClose={() => setMarking(false)}>
-          <div className="chips">
-            {([null, 'traded', 'given'] as (PhotoStatus | null)[]).map((st) => (
+          <div className="mark-chips">
+            {([null, 'traded', 'given', 'gifted'] as (PhotoStatus | null)[]).map((st) => (
               <button
                 key={st ?? 'own'}
                 type="button"
@@ -490,7 +490,7 @@ function Viewer({
           )}
           <p className="hint">
             <ArrowLeftRight size={14} aria-hidden />
-            <span>교환·양도로 표시하면 ‘교환·양도’ 목록으로 옮겨져요. 사진은 지워지지 않아요.</span>
+            <span>교환·양도·선물로 표시하면 ‘떠나보낸 인형’ 목록으로 옮겨져요. 사진은 지워지지 않아요.</span>
           </p>
         </Sheet>
       )}
