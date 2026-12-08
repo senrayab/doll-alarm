@@ -1,5 +1,5 @@
 // 사진 올리기 — webp 로 바꾸고 크기를 줄여 휴대폰에 저장
-import { deletePhotoRow, putPhoto, type Photo, type PhotoStatus } from '../db/photos';
+import { deletePhotoRow, listPhotos, putPhoto, type Photo, type PhotoStatus } from '../db/photos';
 import { emit } from './events';
 
 /** 크게 보기: 가로 최대 960px (스크린샷 글씨가 읽히는 정도) */
@@ -98,6 +98,25 @@ export async function replacePhoto(p: Photo, file: File) {
   await putPhoto({ ...p, blob: n.blob, thumb: n.thumb, width: n.width, height: n.height, takenAt: n.takenAt, orderAt: p.orderAt ?? p.takenAt });
   emit('photos');
 }
+
+/** 날짜 바꾸기 (예전에 산 인형 등록) — 목록 순서도 그 날짜로, 교환 짝도 같은 자리로 */
+export async function setPhotoDate(p: Photo, date: string) {
+  const [y, m, d] = date.split('-').map(Number);
+  const t = new Date(p.takenAt);
+  t.setFullYear(y, m - 1, d); // 시각은 그대로 두고 날짜만
+  const at = t.getTime();
+  await putPhoto({ ...p, takenAt: at, orderAt: at });
+  const pairId = p.tradedTo ?? p.tradedFrom;
+  const pair = pairId ? (await listPhotos()).find((x) => x.id === pairId) : undefined;
+  if (pair) await putPhoto({ ...pair, orderAt: at });
+  emit('photos');
+}
+
+/** 휴대폰 시간 기준 "2026-12-07" */
+export const localDate = (t: number) => {
+  const d = new Date(t);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 export async function deletePhoto(id: string) {
   await deletePhotoRow(id);

@@ -1,10 +1,10 @@
 // 내 인형 — 산 인형 스크린샷을 사이트별로 모아 보기 (사진은 휴대폰에만)
-import { Archive, ArrowLeftRight, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
+import { Archive, ArrowLeftRight, CalendarDays, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSetting, listSites, type Site } from '../db/local';
 import { listPhotos, STATUS_LABEL, type Photo, type PhotoStatus } from '../db/photos';
 import { useLive } from '../data/events';
-import { addPhotos, addTradePhoto, deletePhoto, replacePhoto, fmtBytes, movePhoto, setPhotoStatus } from '../data/photos';
+import { addPhotos, addTradePhoto, deletePhoto, replacePhoto, fmtBytes, localDate, movePhoto, setPhotoDate, setPhotoStatus } from '../data/photos';
 import { Empty, Header } from '../ui/parts';
 import { navigate } from '../lib/router';
 import { Sheet } from '../ui/TypeList';
@@ -327,6 +327,8 @@ function Viewer({
   const url = useBlobUrl(p?.blob);
   const [moving, setMoving] = useState(false);
   const [marking, setMarking] = useState(false);
+  // 날짜 바꾸기 (날짜 글자를 누르면)
+  const [dating, setDating] = useState<string | null>(null);
   const [tradeBusy, setTradeBusy] = useState(false);
   const tradeInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
@@ -449,7 +451,10 @@ function Viewer({
           {p.status === 'traded' ? <ArrowLeftRight size={14} aria-hidden /> : p.status === 'given' ? <HandCoins size={14} aria-hidden /> : p.status === 'gifted' ? <Gift size={14} aria-hidden /> : <Heart size={14} aria-hidden />}
           {p.status ? `${STATUS_LABEL[p.status]}했어요` : '가지고 있어요'}
         </button>
-        <small>{date}</small>
+        {/* 겉보기는 그냥 글자, 누르면 날짜 바꾸기 */}
+        <button type="button" className="pv-date" onClick={() => setDating(localDate(p.takenAt))} aria-label={`${date} · 날짜 바꾸기`}>
+          {date}
+        </button>
       </div>
       {marking && (
         <Sheet title="이 인형은…" onClose={() => setMarking(false)}>
@@ -492,6 +497,29 @@ function Viewer({
             <ArrowLeftRight size={14} aria-hidden />
             <span>교환·양도·선물로 표시하면 ‘떠나보낸 인형’ 목록으로 옮겨져요. 사진은 지워지지 않아요.</span>
           </p>
+        </Sheet>
+      )}
+      {dating != null && (
+        <Sheet title="날짜 바꾸기" onClose={() => setDating(null)}>
+          <label className="field">
+            <span>이 인형을 산 날</span>
+            <input type="date" value={dating} max={localDate(Date.now())} onChange={(e) => setDating(e.target.value)} />
+          </label>
+          <p className="hint">
+            <CalendarDays size={14} aria-hidden />
+            <span>목록에서도 이 날짜 순서로 옮겨져요.</span>
+          </p>
+          <button
+            className="primary"
+            disabled={!dating}
+            onClick={() => {
+              const d = dating;
+              setDating(null);
+              if (d && d !== localDate(p.takenAt)) setPhotoDate(p, d).catch(onError);
+            }}
+          >
+            저장
+          </button>
         </Sheet>
       )}
       {moving && (
