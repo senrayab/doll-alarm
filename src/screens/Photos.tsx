@@ -1,6 +1,6 @@
 // 내 인형 — 산 인형 스크린샷을 사이트별로 모아 보기 (사진은 휴대폰에만)
 import { Archive, ArrowLeftRight, CalendarDays, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getSetting, listSites, type Site } from '../db/local';
 import { listPhotos, STATUS_LABEL, type Photo, type PhotoStatus } from '../db/photos';
 import { useLive } from '../data/events';
@@ -102,6 +102,14 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
   const [openId, setOpenId] = useState<string | null>(null);
   // 가지고 있는 인형 / 교환·양도·선물로 떠나보낸 인형
   const [sent, setSent] = useState(false);
+  const segRef = useRef<HTMLDivElement>(null);
+  /** 가지고 있어요 ↔ 떠나보낸 (떠 있는 버튼에서 바꾸면 목록 맨 위로) */
+  const switchBox = (v: boolean) => {
+    setSent(v);
+    setFilter('all');
+    const top = segRef.current ? segRef.current.getBoundingClientRect().top + window.scrollY - 12 : 0;
+    window.scrollTo({ top, behavior: 'smooth' });
+  };
   const sentCount = (photos ?? []).filter((p) => p.status).length;
   useEffect(() => {
     if (sent && photos && !sentCount) setSent(false);
@@ -139,10 +147,27 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
           </>
         }
       />
+      {/* 스크롤하면 오른쪽 위에 떠 있는 버튼들: 사진 올리기 + (떠나보낸 인형이 있으면) 목록 바꾸기 — 위에서부터 차례로 내려옴 */}
       {!!photos?.length && (
-        <button className={`ph-fab ${floating ? 'show' : ''}`} onClick={() => setAdding(true)} aria-label="사진 올리기" aria-hidden={!floating} tabIndex={floating ? 0 : -1}>
-          <ImagePlus size={21} />
-        </button>
+        <div className={`ph-fabs ${floating ? 'show' : ''}`} aria-hidden={!floating}>
+          <button className="ph-fab add" style={{ '--i': 0 } as CSSProperties} onClick={() => setAdding(true)} aria-label="사진 올리기" tabIndex={floating ? 0 : -1}>
+            <ImagePlus size={21} />
+          </button>
+          {sentCount > 0 &&
+            [false, true].map((v, k) => (
+              <button
+                key={String(v)}
+                className="ph-fab seg"
+                style={{ '--i': k + 1 } as CSSProperties}
+                aria-pressed={sent === v}
+                aria-label={v ? '떠나보낸 인형 보기' : '가지고 있는 인형 보기'}
+                tabIndex={floating ? 0 : -1}
+                onClick={() => switchBox(v)}
+              >
+                {v ? <ArrowLeftRight size={19} /> : <Heart size={19} />}
+              </button>
+            ))}
+        </div>
       )}
       <main className="page photos-page">
         {photos === undefined ? null : photos.length === 0 ? (
@@ -155,7 +180,7 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
         ) : (
           <>
             {sentCount > 0 && (
-              <div className="ph-seg" role="tablist">
+              <div className="ph-seg" role="tablist" ref={segRef}>
                 <button role="tab" aria-selected={!sent} onClick={() => (setSent(false), setFilter('all'))}>
                   <Heart size={14} aria-hidden /> 가지고 있어요 <small className="num">{photos.length - sentCount}</small>
                 </button>
