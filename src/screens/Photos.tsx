@@ -91,6 +91,14 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
     }
   };
   const [adding, setAdding] = useState(false);
+  // 위 버튼이 스크롤로 가려지면 오른쪽 위에 추가 버튼을 띄움
+  const [floating, setFloating] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setFloating(window.scrollY > 90);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const [openId, setOpenId] = useState<string | null>(null);
   // 가지고 있는 인형 / 교환·양도·선물로 떠나보낸 인형
   const [sent, setSent] = useState(false);
@@ -131,6 +139,11 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
           </>
         }
       />
+      {!!photos?.length && (
+        <button className={`ph-fab ${floating ? 'show' : ''}`} onClick={() => setAdding(true)} aria-label="사진 올리기" aria-hidden={!floating} tabIndex={floating ? 0 : -1}>
+          <ImagePlus size={21} />
+        </button>
+      )}
       <main className="page photos-page">
         {photos === undefined ? null : photos.length === 0 ? (
           <Empty emoji="🧸" title="아직 올린 사진이 없어요">
