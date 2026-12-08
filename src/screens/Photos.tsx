@@ -209,11 +209,6 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
         <Viewer
           list={shown}
           all={photos ?? []}
-          onJump={(q) => {
-            setSent(!!q.status);
-            setFilter('all');
-            setOpenId(q.id);
-          }}
           id={openId}
           sites={sites}
           siteName={siteName}
@@ -315,9 +310,8 @@ function PairInset({ p, label, onOpen }: { p: Photo; label: string; onOpen: () =
 }
 
 function Viewer({
-  list,
+  list: initial,
   all,
-  onJump,
   id,
   sites,
   siteName,
@@ -327,7 +321,6 @@ function Viewer({
 }: {
   list: Photo[];
   all: Photo[];
-  onJump: (p: Photo) => void;
   id: string;
   sites: Site[];
   siteName: (p: Photo) => string;
@@ -335,7 +328,14 @@ function Viewer({
   onClose: () => void;
   onError: (e: unknown) => void;
 }) {
-  const i = list.findIndex((p) => p.id === id);
+  // 열었을 때의 목록을 기억 — 보다가 교환·양도·선물 표시나 사이트를 바꿔도 이 목록에 머물고, 닫으면 보던 목록 그대로
+  const [ids, setIds] = useState(() => new Set(initial.map((x) => x.id)));
+  const list = all.filter((x) => ids.has(x.id));
+  const show = (x: Photo) => {
+    setIds((cur) => new Set(cur).add(x.id));
+    onChange(x.id);
+  };
+  const i = list.findIndex((x) => x.id === id);
   const p = list[i];
   const url = useBlobUrl(p?.blob);
   const [moving, setMoving] = useState(false);
@@ -358,13 +358,6 @@ function Viewer({
   }, []);
   const close = () => history.back();
 
-  // 보던 사진이 이 목록에서 빠지면(교환·양도 표시, 사이트 바꾸기) 그 사진이 있는 목록으로 따라감
-  useEffect(() => {
-    if (p) return;
-    const q = all.find((x) => x.id === id);
-    if (q) onJump(q);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p, all]);
   if (!p) return null;
   // 교환 짝 사진 (보낸 ↔ 받은)
   const pairId = p.tradedFrom ?? p.tradedTo;
@@ -375,7 +368,7 @@ function Viewer({
     try {
       const got = await addTradePhoto(p, f);
       setMarking(false);
-      onJump(got);
+      show(got);
     } catch (e) {
       onError(e);
     } finally {
@@ -455,7 +448,7 @@ function Viewer({
           <ChevronRight size={22} />
         </button>
       )}
-      {pair && <PairInset p={pair} label={p.tradedFrom ? '보낸 인형' : '받은 인형'} onOpen={() => onJump(pair)} />}
+      {pair && <PairInset p={pair} label={p.tradedFrom ? '보낸 인형' : '받은 인형'} onOpen={() => show(pair)} />}
       <div className="pv-foot">
         <button className="pv-site" onClick={() => setMoving(true)}>
           <Store size={14} aria-hidden /> {siteName(p)}
