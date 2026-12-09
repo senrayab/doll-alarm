@@ -1,10 +1,10 @@
 // 내 인형 — 산 인형 스크린샷을 사이트별로 모아 보기 (사진은 휴대폰에만)
-import { Archive, ArrowLeftRight, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Archive, ArrowLeftRight, CalendarDays, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getSetting, listSites, type Site } from '../db/local';
 import { listPhotos, STATUS_LABEL, type Photo, type PhotoStatus } from '../db/photos';
 import { useLive } from '../data/events';
-import { addPhotos, addTradePhoto, deletePhoto, replacePhoto, fmtBytes, movePhoto, setPhotoStatus } from '../data/photos';
+import { addPhotos, addTradePhoto, deletePhoto, replacePhoto, fmtBytes, localDate, movePhoto, setPhotoDate, setPhotoStatus } from '../data/photos';
 import { Empty, Header } from '../ui/parts';
 import { navigate } from '../lib/router';
 import { Sheet } from '../ui/TypeList';
@@ -91,9 +91,36 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
     }
   };
   const [adding, setAdding] = useState(false);
+  // 위 버튼이 스크롤로 가려지면 오른쪽 위에 추가 버튼을 띄움
+  const [floating, setFloating] = useState(false);
+  useEffect(() => {
+    const onScroll = () => setFloating(window.scrollY > 90);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
   const [openId, setOpenId] = useState<string | null>(null);
   // 가지고 있는 인형 / 교환·양도·선물로 떠나보낸 인형
   const [sent, setSent] = useState(false);
+  const segRef = useRef<HTMLDivElement>(null);
+  // 목록마다 보던 위치·사이트 탭을 기억 (떠 있는 버튼으로 오가도 보던 곳으로)
+  const memo = useRef<Record<string, { y: number; filter: Filter }>>({});
+  const restoreY = useRef<number | null>(null);
+  /** 가지고 있어요 ↔ 떠나보낸 — 전에 보던 위치로, 처음이면 목록 맨 위로 */
+  const switchBox = (v: boolean) => {
+    if (v === sent) return;
+    memo.current[String(sent)] = { y: window.scrollY, filter };
+    const back = memo.current[String(v)];
+    setSent(v);
+    setFilter(back?.filter ?? 'all');
+    restoreY.current = back ? back.y : segRef.current ? segRef.current.getBoundingClientRect().top + window.scrollY - 12 : 0;
+  };
+  // 목록이 바뀐 화면이 그려진 뒤에 위치를 옮김
+  useLayoutEffect(() => {
+    if (restoreY.current == null) return;
+    window.scrollTo({ top: restoreY.current });
+    restoreY.current = null;
+  }, [sent]);
   const sentCount = (photos ?? []).filter((p) => p.status).length;
   useEffect(() => {
     if (sent && photos && !sentCount) setSent(false);
@@ -131,6 +158,28 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
           </>
         }
       />
+      {/* 스크롤하면 오른쪽 위에 떠 있는 버튼들: 사진 올리기 + (떠나보낸 인형이 있으면) 목록 바꾸기 — 위에서부터 차례로 내려옴 */}
+      {!!photos?.length && (
+        <div className={`ph-fabs ${floating ? 'show' : ''}`} aria-hidden={!floating}>
+          <button className="ph-fab add" style={{ '--i': 0 } as CSSProperties} onClick={() => setAdding(true)} aria-label="사진 올리기" tabIndex={floating ? 0 : -1}>
+            <ImagePlus size={21} />
+          </button>
+          {sentCount > 0 &&
+            [false, true].map((v, k) => (
+              <button
+                key={String(v)}
+                className="ph-fab seg"
+                style={{ '--i': k + 1 } as CSSProperties}
+                aria-pressed={sent === v}
+                aria-label={v ? '떠나보낸 인형 보기' : '가지고 있는 인형 보기'}
+                tabIndex={floating ? 0 : -1}
+                onClick={() => switchBox(v)}
+              >
+                {v ? <ArrowLeftRight size={19} /> : <Heart size={19} />}
+              </button>
+            ))}
+        </div>
+      )}
       <main className="page photos-page">
         {photos === undefined ? null : photos.length === 0 ? (
           <Empty emoji="🧸" title="아직 올린 사진이 없어요">
@@ -142,7 +191,7 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
         ) : (
           <>
             {sentCount > 0 && (
-              <div className="ph-seg" role="tablist">
+              <div className="ph-seg" role="tablist" ref={segRef}>
                 <button role="tab" aria-selected={!sent} onClick={() => (setSent(false), setFilter('all'))}>
                   <Heart size={14} aria-hidden /> 가지고 있어요 <small className="num">{photos.length - sentCount}</small>
                 </button>
@@ -196,11 +245,6 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
         <Viewer
           list={shown}
           all={photos ?? []}
-          onJump={(q) => {
-            setSent(!!q.status);
-            setFilter('all');
-            setOpenId(q.id);
-          }}
           id={openId}
           sites={sites}
           siteName={siteName}
@@ -302,9 +346,8 @@ function PairInset({ p, label, onOpen }: { p: Photo; label: string; onOpen: () =
 }
 
 function Viewer({
-  list,
+  list: initial,
   all,
-  onJump,
   id,
   sites,
   siteName,
@@ -314,7 +357,6 @@ function Viewer({
 }: {
   list: Photo[];
   all: Photo[];
-  onJump: (p: Photo) => void;
   id: string;
   sites: Site[];
   siteName: (p: Photo) => string;
@@ -322,11 +364,20 @@ function Viewer({
   onClose: () => void;
   onError: (e: unknown) => void;
 }) {
-  const i = list.findIndex((p) => p.id === id);
+  // 열었을 때의 목록을 기억 — 보다가 교환·양도·선물 표시나 사이트를 바꿔도 이 목록에 머물고, 닫으면 보던 목록 그대로
+  const [ids, setIds] = useState(() => new Set(initial.map((x) => x.id)));
+  const list = all.filter((x) => ids.has(x.id));
+  const show = (x: Photo) => {
+    setIds((cur) => new Set(cur).add(x.id));
+    onChange(x.id);
+  };
+  const i = list.findIndex((x) => x.id === id);
   const p = list[i];
   const url = useBlobUrl(p?.blob);
   const [moving, setMoving] = useState(false);
   const [marking, setMarking] = useState(false);
+  // 날짜 바꾸기 (날짜 글자를 누르면)
+  const [dating, setDating] = useState<string | null>(null);
   const [tradeBusy, setTradeBusy] = useState(false);
   const tradeInput = useRef<HTMLInputElement>(null);
   const replaceInput = useRef<HTMLInputElement>(null);
@@ -343,13 +394,6 @@ function Viewer({
   }, []);
   const close = () => history.back();
 
-  // 보던 사진이 이 목록에서 빠지면(교환·양도 표시, 사이트 바꾸기) 그 사진이 있는 목록으로 따라감
-  useEffect(() => {
-    if (p) return;
-    const q = all.find((x) => x.id === id);
-    if (q) onJump(q);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p, all]);
   if (!p) return null;
   // 교환 짝 사진 (보낸 ↔ 받은)
   const pairId = p.tradedFrom ?? p.tradedTo;
@@ -360,7 +404,7 @@ function Viewer({
     try {
       const got = await addTradePhoto(p, f);
       setMarking(false);
-      onJump(got);
+      show(got);
     } catch (e) {
       onError(e);
     } finally {
@@ -440,7 +484,7 @@ function Viewer({
           <ChevronRight size={22} />
         </button>
       )}
-      {pair && <PairInset p={pair} label={p.tradedFrom ? '보낸 인형' : '받은 인형'} onOpen={() => onJump(pair)} />}
+      {pair && <PairInset p={pair} label={p.tradedFrom ? '보낸 인형' : '받은 인형'} onOpen={() => show(pair)} />}
       <div className="pv-foot">
         <button className="pv-site" onClick={() => setMoving(true)}>
           <Store size={14} aria-hidden /> {siteName(p)}
@@ -449,7 +493,10 @@ function Viewer({
           {p.status === 'traded' ? <ArrowLeftRight size={14} aria-hidden /> : p.status === 'given' ? <HandCoins size={14} aria-hidden /> : p.status === 'gifted' ? <Gift size={14} aria-hidden /> : <Heart size={14} aria-hidden />}
           {p.status ? `${STATUS_LABEL[p.status]}했어요` : '가지고 있어요'}
         </button>
-        <small>{date}</small>
+        {/* 겉보기는 그냥 글자, 누르면 날짜 바꾸기 */}
+        <button type="button" className="pv-date" onClick={() => setDating(localDate(p.takenAt))} aria-label={`${date} · 날짜 바꾸기`}>
+          {date}
+        </button>
       </div>
       {marking && (
         <Sheet title="이 인형은…" onClose={() => setMarking(false)}>
@@ -492,6 +539,29 @@ function Viewer({
             <ArrowLeftRight size={14} aria-hidden />
             <span>교환·양도·선물로 표시하면 ‘떠나보낸 인형’ 목록으로 옮겨져요. 사진은 지워지지 않아요.</span>
           </p>
+        </Sheet>
+      )}
+      {dating != null && (
+        <Sheet title="날짜 바꾸기" onClose={() => setDating(null)}>
+          <label className="field">
+            <span>이 인형을 산 날</span>
+            <input type="date" value={dating} max={localDate(Date.now())} onChange={(e) => setDating(e.target.value)} />
+          </label>
+          <p className="hint">
+            <CalendarDays size={14} aria-hidden />
+            <span>목록에서도 이 날짜 순서로 옮겨져요.</span>
+          </p>
+          <button
+            className="primary"
+            disabled={!dating}
+            onClick={() => {
+              const d = dating;
+              setDating(null);
+              if (d && d !== localDate(p.takenAt)) setPhotoDate(p, d).catch(onError);
+            }}
+          >
+            저장
+          </button>
         </Sheet>
       )}
       {moving && (
