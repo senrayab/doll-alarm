@@ -1,6 +1,6 @@
 // 내 인형 — 산 인형 스크린샷을 사이트별로 모아 보기 (사진은 휴대폰에만)
 import { Archive, ArrowLeftRight, CalendarDays, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getSetting, listSites, type Site } from '../db/local';
 import { listPhotos, STATUS_LABEL, type Photo, type PhotoStatus } from '../db/photos';
 import { useLive } from '../data/events';
@@ -103,13 +103,24 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
   // 가지고 있는 인형 / 교환·양도·선물로 떠나보낸 인형
   const [sent, setSent] = useState(false);
   const segRef = useRef<HTMLDivElement>(null);
-  /** 가지고 있어요 ↔ 떠나보낸 (떠 있는 버튼에서 바꾸면 목록 맨 위로) */
+  // 목록마다 보던 위치·사이트 탭을 기억 (떠 있는 버튼으로 오가도 보던 곳으로)
+  const memo = useRef<Record<string, { y: number; filter: Filter }>>({});
+  const restoreY = useRef<number | null>(null);
+  /** 가지고 있어요 ↔ 떠나보낸 — 전에 보던 위치로, 처음이면 목록 맨 위로 */
   const switchBox = (v: boolean) => {
+    if (v === sent) return;
+    memo.current[String(sent)] = { y: window.scrollY, filter };
+    const back = memo.current[String(v)];
     setSent(v);
-    setFilter('all');
-    const top = segRef.current ? segRef.current.getBoundingClientRect().top + window.scrollY - 12 : 0;
-    window.scrollTo({ top, behavior: 'smooth' });
+    setFilter(back?.filter ?? 'all');
+    restoreY.current = back ? back.y : segRef.current ? segRef.current.getBoundingClientRect().top + window.scrollY - 12 : 0;
   };
+  // 목록이 바뀐 화면이 그려진 뒤에 위치를 옮김
+  useLayoutEffect(() => {
+    if (restoreY.current == null) return;
+    window.scrollTo({ top: restoreY.current });
+    restoreY.current = null;
+  }, [sent]);
   const sentCount = (photos ?? []).filter((p) => p.status).length;
   useEffect(() => {
     if (sent && photos && !sentCount) setSent(false);
