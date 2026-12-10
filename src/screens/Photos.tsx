@@ -33,7 +33,7 @@ function Thumb({ p, onOpen }: { p: Photo; onOpen: () => void }) {
       {url && <img src={url} alt="" loading="lazy" decoding="async" draggable={false} />}
       {p.checked && (
         <span className="ph-check" aria-label="체크함">
-          <Check size={16} strokeWidth={3} />
+          <Check size={12} strokeWidth={3.2} />
         </span>
       )}
       {p.status ? (
