@@ -54,6 +54,26 @@ function Thumb({ p, onOpen }: { p: Photo; onOpen: () => void }) {
   );
 }
 
+// 보던 목록·사이트 탭·위치 — 앱이 새로 고쳐져도(업데이트, 당겨서 새로고침, 다른 앱 다녀오기) 그대로
+type ViewMemo = Record<string, { y: number; filter: Filter }>;
+type ViewState = { sent: boolean; filter: Filter; y: number; memo: ViewMemo };
+const VIEW_KEY = 'photoView';
+const readView = (): ViewState | null => {
+  try {
+    const v = JSON.parse(sessionStorage.getItem(VIEW_KEY) ?? 'null');
+    return v && typeof v.filter === 'string' ? v : null;
+  } catch {
+    return null;
+  }
+};
+const saveView = (v: ViewState) => {
+  try {
+    sessionStorage.setItem(VIEW_KEY, JSON.stringify(v));
+  } catch {
+    // 저장 못 해도 지금 화면은 그대로
+  }
+};
+
 const readCols = () => {
   try {
     return localStorage.getItem('photoCols') === '4' ? 4 : 3;
@@ -85,7 +105,8 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
   const siteIds = new Set(sites.map((s) => s.id));
   const keyOf = (p: Photo) => (p.siteId && siteIds.has(p.siteId) ? p.siteId : ETC);
 
-  const [filter, setFilter] = useState<Filter>('all');
+  const [saved] = useState(readView);
+  const [filter, setFilter] = useState<Filter>(saved?.filter ?? 'all');
   const [cols, setColsState] = useState<3 | 4>(readCols);
   const setCols = (n: 3 | 4) => {
     setColsState(n);
@@ -99,18 +120,49 @@ export default function Photos({ onError, onInfo }: { onError: (e: unknown) => v
   // 위 버튼이 스크롤로 가려지면 오른쪽 위에 추가 버튼을 띄움
   const [floating, setFloating] = useState(false);
   useEffect(() => {
-    const onScroll = () => setFloating(window.scrollY > 90);
+    const onScroll = () => {
+      setFloating(window.scrollY > 90);
+      if (!pendingY.current) lastY.current = window.scrollY;
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
   const [openId, setOpenId] = useState<string | null>(null);
   // 가지고 있는 인형 / 교환·양도·선물로 떠나보낸 인형
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(saved?.sent ?? false);
   const segRef = useRef<HTMLDivElement>(null);
   // 목록마다 보던 위치·사이트 탭을 기억 (떠 있는 버튼으로 오가도 보던 곳으로)
-  const memo = useRef<Record<string, { y: number; filter: Filter }>>({});
+  const memo = useRef<ViewMemo>(saved?.memo ?? {});
   const restoreY = useRef<number | null>(null);
+  // 새로 열렸을 때 보던 위치로 — 사진을 다 읽은 뒤 한 번
+  const pendingY = useRef(saved?.y ?? 0);
+  // 마지막으로 본 위치 (다른 탭으로 갈 때 맨 위로 올라가기 전 값)
+  const lastY = useRef(saved?.y ?? 0);
+  useLayoutEffect(() => {
+    if (!photos || !pendingY.current) return;
+    window.scrollTo({ top: pendingY.current });
+    pendingY.current = 0;
+  }, [photos]);
+  // 지금 보는 상태를 저장 — 바꿀 때, 화면을 떠날 때, 앱이 가려질 때
+  const view = useRef({ sent, filter });
+  view.current = { sent, filter };
+  const persist = () => saveView({ ...view.current, y: lastY.current, memo: memo.current });
+  useEffect(() => {
+    if (!pendingY.current) persist();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sent, filter]);
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && persist();
+    document.addEventListener('visibilitychange', onHide);
+    window.addEventListener('pagehide', persist);
+    return () => {
+      persist();
+      document.removeEventListener('visibilitychange', onHide);
+      window.removeEventListener('pagehide', persist);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   /** 가지고 있어요 ↔ 떠나보낸 — 전에 보던 위치로, 처음이면 목록 맨 위로 */
   const switchBox = (v: boolean) => {
     if (v === sent) return;
