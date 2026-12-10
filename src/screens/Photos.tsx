@@ -508,7 +508,7 @@ function Viewer({
         >
           {/* 누르는 자리는 넉넉히, 보이는 동그라미는 옆 버튼 아이콘 크기 */}
           <span className="pv-check-dot">
-            <Check size={11} strokeWidth={3.2} />
+            <Check size={16} strokeWidth={2.6} />
           </span>
         </button>
         {/* 겉보기는 그냥 글자, 누르면 날짜 바꾸기 */}
