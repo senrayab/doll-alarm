@@ -1324,5 +1324,5 @@ h3.with-icon svg { flex-shrink: 0; }
 .pv-foot .pv-check { width: 28px; height: 32px; min-height: 0; padding: 0; margin-left: -4px; flex: 0 0 auto; border-radius: 999px; background: transparent; display: grid; place-items: center; }
 .pv-check-dot { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.85); transition: background 0.15s, color 0.15s; }
 .pv-check[aria-checked='true'] .pv-check-dot { color: var(--lime); }
-.ph-check { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: var(--lime-ink); box-shadow: 0 2px 6px rgba(44, 44, 46, 0.25); }
-.ph-grid.cols-4 .ph-check { top: 3px; right: 3px; width: 16px; height: 16px; }
+.ph-check { position: absolute; bottom: 5px; right: 5px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: var(--lime-ink); box-shadow: 0 2px 6px rgba(44, 44, 46, 0.25); }
+.ph-grid.cols-4 .ph-check { bottom: 3px; right: 3px; width: 16px; height: 16px; }
