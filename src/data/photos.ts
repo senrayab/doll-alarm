@@ -81,6 +81,12 @@ export async function setPhotoStatus(p: Photo, status: PhotoStatus | null) {
   emit('photos');
 }
 
+/** 체크 표시 켜고 끄기 */
+export async function setPhotoChecked(p: Photo, checked: boolean) {
+  await putPhoto({ ...p, checked: checked || undefined });
+  emit('photos');
+}
+
 /** 교환으로 받은 인형 사진 올리기 — 보낸 사진과 서로 이어 둠 */
 export async function addTradePhoto(sent: Photo, file: File) {
   navigator.storage?.persist?.().catch(() => {});

@@ -1319,3 +1319,14 @@ h3.with-icon svg { flex-shrink: 0; }
 .ph-fab.seg[aria-pressed='true'] { background: var(--text); color: var(--bg); }
 .ph-fabs.show .ph-fab { opacity: 1; transform: none; pointer-events: auto; transition-delay: calc(var(--i) * 70ms); }
 .ph-fabs .ph-fab:active { transform: scale(0.94); }
+
+/* 체크 표시: 크게 보기 작은 네모 칸 + 목록 오른쪽 위 작은 체크 */
+.pv-foot .pv-check { width: 28px; height: 32px; min-height: 0; padding: 0; margin-left: -4px; flex: 0 0 auto; border-radius: 999px; background: transparent; display: grid; place-items: center; }
+.pv-check-dot { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; color: rgba(255, 255, 255, 0.85); transition: background 0.15s, color 0.15s; }
+.pv-check[aria-checked='true'] .pv-check-dot { color: var(--lime); }
+.ph-check { position: absolute; bottom: 10px; right: 10px; display: grid; place-items: center; color: var(--lime); filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45)); }
+.ph-grid.cols-4 .ph-check { bottom: 7px; right: 7px; }
+.ph-grid.cols-4 .ph-check svg { width: 11px; height: 11px; }
+/* 교환으로 받은 인형 표시: 동그라미 (4열에서도 납작해지지 않게) */
+.ph-grid .ph-badge.got { width: 22px; height: 22px; padding: 0; border-radius: 50%; }
+.ph-grid.cols-4 .ph-badge.got { width: 19px; height: 19px; }
