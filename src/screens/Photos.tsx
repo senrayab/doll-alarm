@@ -506,7 +506,8 @@ function Viewer({
           className="pv-check"
           onClick={() => setPhotoChecked(p, !p.checked).catch(onError)}
         >
-          {p.checked && <Check size={14} strokeWidth={3} />}
+          {/* 누르는 자리는 넉넉히, 보이는 동그라미는 옆 버튼 아이콘 크기 */}
+          <span className="pv-check-dot">{p.checked && <Check size={10} strokeWidth={3.4} />}</span>
         </button>
         {/* 겉보기는 그냥 글자, 누르면 날짜 바꾸기 */}
         <button type="button" className="pv-date" onClick={() => setDating(localDate(p.takenAt))} aria-label={`${date} · 날짜 바꾸기`}>

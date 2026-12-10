@@ -1321,7 +1321,8 @@ h3.with-icon svg { flex-shrink: 0; }
 .ph-fabs .ph-fab:active { transform: scale(0.94); }
 
 /* 체크 표시: 크게 보기 작은 네모 칸 + 목록 오른쪽 위 작은 체크 */
-.pv-foot .pv-check { width: 24px; height: 24px; min-height: 0; padding: 0; flex: 0 0 auto; border-radius: 7px; background: transparent; box-shadow: inset 0 0 0 1.6px rgba(255, 255, 255, 0.5); color: var(--lime-ink); display: grid; place-items: center; }
-.pv-foot .pv-check[aria-checked='true'] { background: var(--lime); box-shadow: none; }
-.ph-check { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border-radius: 6px; display: grid; place-items: center; background: var(--lime); color: var(--lime-ink); box-shadow: 0 2px 6px rgba(44, 44, 46, 0.25); }
+.pv-foot .pv-check { width: 28px; height: 32px; min-height: 0; padding: 0; margin-left: -4px; flex: 0 0 auto; border-radius: 999px; background: transparent; display: grid; place-items: center; }
+.pv-check-dot { width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55); color: var(--lime-ink); }
+.pv-check[aria-checked='true'] .pv-check-dot { background: var(--lime); box-shadow: none; }
+.ph-check { position: absolute; top: 5px; right: 5px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; background: var(--lime); color: var(--lime-ink); box-shadow: 0 2px 6px rgba(44, 44, 46, 0.25); }
 .ph-grid.cols-4 .ph-check { top: 3px; right: 3px; width: 16px; height: 16px; }
