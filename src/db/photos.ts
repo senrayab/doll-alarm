@@ -20,6 +20,8 @@ export interface Photo {
   statusAt?: number;
   /** 목록 순서 기준 (없으면 takenAt) — 교환으로 받은 인형은 보낸 인형 자리에 */
   orderAt?: number;
+  /** 따로 체크해 둔 인형 (양도데이에 한 번 쓴 것 등 — 뜻은 쓰는 사람이 정함) */
+  checked?: boolean;
   /** 교환으로 받은 인형이면 — 보낸 인형 사진 id */
   tradedFrom?: string;
   /** 교환으로 보낸 인형이면 — 받은 인형 사진 id */

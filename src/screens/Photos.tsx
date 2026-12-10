@@ -1,10 +1,10 @@
 // 내 인형 — 산 인형 스크린샷을 사이트별로 모아 보기 (사진은 휴대폰에만)
-import { Archive, ArrowLeftRight, CalendarDays, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
+import { Archive, ArrowLeftRight, CalendarDays, Check, ImageUp, ChevronLeft, ChevronRight, Columns3, Columns4, Gift, HandCoins, Heart, ImagePlus, Store, Trash2, X } from 'lucide-react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { getSetting, listSites, type Site } from '../db/local';
 import { listPhotos, STATUS_LABEL, type Photo, type PhotoStatus } from '../db/photos';
 import { useLive } from '../data/events';
-import { addPhotos, addTradePhoto, deletePhoto, replacePhoto, fmtBytes, localDate, movePhoto, setPhotoDate, setPhotoStatus } from '../data/photos';
+import { addPhotos, addTradePhoto, deletePhoto, replacePhoto, fmtBytes, localDate, movePhoto, setPhotoChecked, setPhotoDate, setPhotoStatus } from '../data/photos';
 import { Empty, Header } from '../ui/parts';
 import { navigate } from '../lib/router';
 import { Sheet } from '../ui/TypeList';
@@ -31,6 +31,11 @@ function Thumb({ p, onOpen }: { p: Photo; onOpen: () => void }) {
   return (
     <button className={`ph-thumb ${p.status === 'given' ? 'is-given' : ''}`} onClick={onOpen} aria-label="사진 크게 보기">
       {url && <img src={url} alt="" loading="lazy" decoding="async" draggable={false} />}
+      {p.checked && (
+        <span className="ph-check" aria-label="체크함">
+          <Check size={11} strokeWidth={3.2} />
+        </span>
+      )}
       {p.status ? (
         <span className={`ph-badge ${p.status}`}>
           <span className="ph-emoji" aria-hidden>
@@ -492,6 +497,16 @@ function Viewer({
         <button className={`pv-site pv-status ${p.status ?? ''}`} onClick={() => setMarking(true)}>
           {p.status === 'traded' ? <ArrowLeftRight size={14} aria-hidden /> : p.status === 'given' ? <HandCoins size={14} aria-hidden /> : p.status === 'gifted' ? <Gift size={14} aria-hidden /> : <Heart size={14} aria-hidden />}
           {p.status ? `${STATUS_LABEL[p.status]}했어요` : '가지고 있어요'}
+        </button>
+        <button
+          type="button"
+          role="checkbox"
+          aria-checked={!!p.checked}
+          aria-label="체크 표시"
+          className="pv-check"
+          onClick={() => setPhotoChecked(p, !p.checked).catch(onError)}
+        >
+          {p.checked && <Check size={14} strokeWidth={3} />}
         </button>
         {/* 겉보기는 그냥 글자, 누르면 날짜 바꾸기 */}
         <button type="button" className="pv-date" onClick={() => setDating(localDate(p.takenAt))} aria-label={`${date} · 날짜 바꾸기`}>
